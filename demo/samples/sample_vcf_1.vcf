@@ -1,0 +1,4 @@
+﻿##fileformat=VCFv4.2
+##source=mock
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+1	1234567	rs123456	A	G	.	PASS	GENE=TP53;CLNSIG=Likely_pathogenic

@@ -1,0 +1,71 @@
+version: "3.9"
+
+x-service-base: &service-base
+  build:
+    context: .
+  env_file:
+    - .env
+  volumes:
+    - ./logs:/workspace/logs
+    - ./data:/workspace/data
+    - ./models:/workspace/models
+  restart: on-failure
+
+services:
+  agent_core:
+    <<: *service-base
+    command: uvicorn agent_core.app:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    environment:
+      INLINE_SERVICES: "false"
+    depends_on:
+      svc_gene:
+        condition: service_started
+      svc_medical:
+        condition: service_started
+      svc_intervention:
+        condition: service_started
+      svc_dialogue:
+        condition: service_started
+      svc_ocr:
+        condition: service_started
+
+  svc_ocr:
+    <<: *service-base
+    command: uvicorn services.ocr:app --host 0.0.0.0 --port 8081
+    ports:
+      - "8081:8081"
+
+  svc_gene:
+    <<: *service-base
+    command: uvicorn services.gene:app --host 0.0.0.0 --port 8082
+    ports:
+      - "8082:8082"
+
+  svc_medical:
+    <<: *service-base
+    command: uvicorn services.medical:app --host 0.0.0.0 --port 8083
+    ports:
+      - "8083:8083"
+
+  svc_intervention:
+    <<: *service-base
+    command: uvicorn services.intervention:app --host 0.0.0.0 --port 8084
+    ports:
+      - "8084:8084"
+
+  svc_dialogue:
+    <<: *service-base
+    command: uvicorn services.dialogue:app --host 0.0.0.0 --port 8085
+    ports:
+      - "8085:8085"
+
+  streamlit:
+    <<: *service-base
+    command: streamlit run streamlit_app/app.py --server.port=8501 --server.address=0.0.0.0
+    ports:
+      - "8501:8501"
+    depends_on:
+      agent_core:
+        condition: service_started
