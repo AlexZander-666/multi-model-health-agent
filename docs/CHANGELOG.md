@@ -1,5 +1,113 @@
 # Design.md 优化改进日志
 
+## 版本 v2.3 - 2025-12-05 (腾讯云部署准备)
+
+> 全面审查项目现状，修复所有问题，确保能够顺利部署到腾讯云。
+
+### 代码修复
+
+1. **Pydantic v2 兼容性修复**
+   - 将所有服务中的 `.dict()` 方法更新为 `.model_dump()`
+   - 影响文件：`services/ocr.py`, `services/gene.py`, `services/medical.py`, `services/intervention.py`, `services/dialogue.py`
+
+2. **依赖更新**
+   - `requirements.txt` 添加 `pydantic>=2.0.0` 显式依赖
+
+3. **Agent Core 增强**
+   - 新增 `GET /ready` 端点用于检查下游服务可用性
+   - `GET /health` 端点增加 `version` 和 `inline_mode` 字段
+
+### Docker 配置优化
+
+1. **docker-compose.yml 更新**
+   - 添加健康检查配置（所有服务）
+   - 使用 `service_healthy` 条件确保正确的启动顺序
+   - 添加 Docker 网络配置
+   - Agent Core 使用 `/ready` 端点进行健康检查
+
+2. **Dockerfile 优化**
+   - 添加必要的系统依赖
+   - 创建必要的目录结构
+   - 优化构建缓存
+
+### 新增脚本
+
+1. **scripts/deploy_tencent.sh** - 腾讯云一键部署脚本
+   - 环境检查（Docker、NVIDIA、Python）
+   - 自动配置环境
+   - 模型引导
+   - 服务启动
+
+2. **scripts/health_check.py** - 服务健康检查脚本
+   - 支持单个服务检查
+   - 支持等待模式（`--wait`）
+   - 支持核心服务检查（`--core-only`）
+
+3. **scripts/validate_project.py** - 项目验证脚本
+   - 检查目录结构
+   - 检查必要文件
+   - 验证 Python 导入
+   - 检查环境配置
+
+### 新增测试
+
+1. **tests/test_services.py** - 服务单元测试
+   - 各服务健康检查测试
+   - 各服务功能测试
+
+2. **tests/test_schemas.py** - Schema 验证测试
+   - 所有 Pydantic 模型的验证测试
+
+3. **tests/conftest.py** - 共享测试配置
+   - 测试 fixtures
+   - 环境变量设置
+
+### 文档更新
+
+1. **docs/DEPLOYMENT_CHECKLIST.md** - 部署检查清单
+   - 完整的部署前检查项
+   - 分步部署指南
+   - 常见问题排查
+
+2. **docs/tasks.md** - 任务状态更新
+   - 标记所有已完成的任务
+   - 添加部署命令快速参考
+
+3. **README.md** - 腾讯云部署指南
+   - 快速部署步骤
+   - 手动部署步骤
+   - 服务端口映射
+   - 常用命令
+
+### 配置更新
+
+1. **.env.example** - 完善配置说明
+   - 添加详细注释
+   - 分组配置项
+
+2. **.env** - 创建默认配置文件
+   - 从 `.env.example` 复制
+   - 设置合理的默认值
+
+### Streamlit UI 优化
+
+1. **streamlit_app/app.py** - UI 增强
+   - 添加健康检查显示
+   - 改进错误处理
+   - 添加状态图标
+   - 支持多个示例报告文件
+
+### 验收标准
+
+- [x] 所有代码文件无语法错误
+- [x] 所有服务健康检查端点可用
+- [x] Docker Compose 配置完整
+- [x] 测试套件完整
+- [x] 部署文档完整
+- [x] 示例数据可用
+
+---
+
 ## 版本 v2.2 - 2025-12-04
 
 > 依据 `gpt.md` 的最新策略补充和 `agent_model_list_open_source.csv` 的模型来源，对 requirements/design/tasks 三份文档做系统性更新，并将落地动作记录在案。

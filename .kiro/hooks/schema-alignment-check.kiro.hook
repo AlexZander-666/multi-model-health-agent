@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "name": "Schema Alignment Verifier",
+  "description": "When shared/schemas.py or response-related files are saved, runs git status and asks Kiro to verify that APIs, tests, and documentation stay aligned with the new fields.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "shared/schemas.py",
+      "services/*.py",
+      "agent_core/app.py"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "The user just edited a schema or response-related file. Run `git status -sb` to see what's changed, then verify that:\n\n1. **API endpoints** in `agent_core/app.py` and `services/*.py` properly use any new/modified schema fields\n2. **Tests** in `tests/` cover the updated fields and response structures\n3. **Documentation** in `docs/` and `README.md` reflects the schema changes\n\nList any misalignments found and suggest specific fixes to keep APIs, tests, and docs in sync with the new fields."
+  }
+}

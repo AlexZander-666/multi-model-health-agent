@@ -28,7 +28,7 @@ def intervention_endpoint(payload: InterventionRequest):
         medical_summary=payload.medical_summary,
         mode=payload.mode,
     )
-    persist_result(job_id, "intervention.json", response.dict())
+    persist_result(job_id, "intervention.json", response.model_dump())
     return response
 
 

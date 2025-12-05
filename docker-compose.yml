@@ -1,5 +1,3 @@
-version: "3.9"
-
 x-service-base: &service-base
   build:
     context: .
@@ -10,62 +8,124 @@ x-service-base: &service-base
     - ./data:/workspace/data
     - ./models:/workspace/models
   restart: on-failure
+  networks:
+    - agent-network
 
 services:
+  svc_ocr:
+    <<: *service-base
+    container_name: svc_ocr
+    command: uvicorn services.ocr:app --host 0.0.0.0 --port 8081
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8081/health').raise_for_status()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  svc_gene:
+    <<: *service-base
+    container_name: svc_gene
+    command: uvicorn services.gene:app --host 0.0.0.0 --port 8082
+    ports:
+      - "8082:8082"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8082/health').raise_for_status()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  svc_medical:
+    <<: *service-base
+    container_name: svc_medical
+    command: uvicorn services.medical:app --host 0.0.0.0 --port 8083
+    ports:
+      - "8083:8083"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8083/health').raise_for_status()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  svc_intervention:
+    <<: *service-base
+    container_name: svc_intervention
+    command: uvicorn services.intervention:app --host 0.0.0.0 --port 8084
+    ports:
+      - "8084:8084"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8084/health').raise_for_status()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  svc_dialogue:
+    <<: *service-base
+    container_name: svc_dialogue
+    command: uvicorn services.dialogue:app --host 0.0.0.0 --port 8085
+    ports:
+      - "8085:8085"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8085/health').raise_for_status()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
   agent_core:
     <<: *service-base
+    container_name: agent_core
     command: uvicorn agent_core.app:app --host 0.0.0.0 --port 8000
     ports:
       - "8000:8000"
     environment:
       INLINE_SERVICES: "false"
+      OCR_SERVICE_URL: "http://svc_ocr:8081"
+      GENE_SERVICE_URL: "http://svc_gene:8082"
+      MEDICAL_SERVICE_URL: "http://svc_medical:8083"
+      INTERVENTION_SERVICE_URL: "http://svc_intervention:8084"
+      DIALOGUE_SERVICE_URL: "http://svc_dialogue:8085"
     depends_on:
-      svc_gene:
-        condition: service_started
-      svc_medical:
-        condition: service_started
-      svc_intervention:
-        condition: service_started
-      svc_dialogue:
-        condition: service_started
       svc_ocr:
-        condition: service_started
-
-  svc_ocr:
-    <<: *service-base
-    command: uvicorn services.ocr:app --host 0.0.0.0 --port 8081
-    ports:
-      - "8081:8081"
-
-  svc_gene:
-    <<: *service-base
-    command: uvicorn services.gene:app --host 0.0.0.0 --port 8082
-    ports:
-      - "8082:8082"
-
-  svc_medical:
-    <<: *service-base
-    command: uvicorn services.medical:app --host 0.0.0.0 --port 8083
-    ports:
-      - "8083:8083"
-
-  svc_intervention:
-    <<: *service-base
-    command: uvicorn services.intervention:app --host 0.0.0.0 --port 8084
-    ports:
-      - "8084:8084"
-
-  svc_dialogue:
-    <<: *service-base
-    command: uvicorn services.dialogue:app --host 0.0.0.0 --port 8085
-    ports:
-      - "8085:8085"
+        condition: service_healthy
+      svc_gene:
+        condition: service_healthy
+      svc_medical:
+        condition: service_healthy
+      svc_intervention:
+        condition: service_healthy
+      svc_dialogue:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/ready').raise_for_status()"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
 
   streamlit:
     <<: *service-base
+    container_name: streamlit_app
     command: streamlit run streamlit_app/app.py --server.port=8501 --server.address=0.0.0.0
     ports:
       - "8501:8501"
+    environment:
+      AGENT_CORE_URL: "http://agent_core:8000"
     depends_on:
       agent_core:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+networks:
+  agent-network:
+    driver: bridge

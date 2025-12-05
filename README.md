@@ -42,6 +42,101 @@ demo/samples/          # Sample VCF + text report used by README and tests
    ```
    The script walks through `agent_model_list_open_source.csv`, executes the CSV `download_command` for each entry, records `sha256`, and appends `logs/model_audit.jsonl` as described in the design doc. Non-commercial models block execution when `ALLOW_COMMERCIAL=false`.
 
+## 腾讯云部署指南
+
+### 快速部署
+
+使用一键部署脚本：
+```bash
+chmod +x scripts/deploy_tencent.sh
+./scripts/deploy_tencent.sh --dry-run  # 预览部署步骤
+./scripts/deploy_tencent.sh            # 执行部署
+```
+
+### 手动部署步骤
+
+1. **环境准备** (Day 0)
+   ```bash
+   # 更新系统
+   sudo apt-get update && sudo apt-get upgrade -y
+   
+   # 安装 Docker
+   curl -fsSL https://get.docker.com | sh
+   sudo usermod -aG docker $USER
+   
+   # 安装 NVIDIA Container Toolkit (如有 GPU)
+   distribution=$(. /etc/os-release;echo $ID$VERSION_ID)
+   curl -s -L https://nvidia.github.io/nvidia-docker/gpgkey | sudo apt-key add -
+   curl -s -L https://nvidia.github.io/nvidia-docker/$distribution/nvidia-docker.list | \
+       sudo tee /etc/apt/sources.list.d/nvidia-docker.list
+   sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit
+   sudo systemctl restart docker
+   ```
+
+2. **配置环境** (Day 1)
+   ```bash
+   cp .env.example .env
+   # 编辑 .env 设置 HUGGINGFACE_TOKEN, PII_SALT 等
+   
+   # 引导模型下载
+   chmod +x scripts/*.sh
+   ./scripts/bootstrap_models.sh --dry-run
+   ALLOW_COMMERCIAL=true ./scripts/bootstrap_models.sh
+   ```
+
+3. **启动服务** (Day 2)
+   ```bash
+   # 构建并启动
+   docker compose up --build -d
+   
+   # 检查健康状态
+   python scripts/health_check.py --wait --timeout 120
+   
+   # 运行测试
+   INLINE_SERVICES=true pytest -q
+   ```
+
+4. **验证部署**
+   - 访问 Streamlit UI: http://<服务器IP>:8501
+   - 检查 Agent Core: http://<服务器IP>:8000/health
+   - 查看日志: `tail -f logs/*.jsonl`
+
+### 服务端口
+
+| 服务 | 端口 | 说明 |
+|------|------|------|
+| Agent Core | 8000 | 主 API 入口 |
+| OCR Service | 8081 | 文档解析 |
+| Gene Service | 8082 | 基因分析 |
+| Medical Service | 8083 | 医疗分析 |
+| Intervention Service | 8084 | 干预建议 |
+| Dialogue Service | 8085 | 对话生成 |
+| Streamlit | 8501 | Web UI |
+
+### 常用命令
+
+```bash
+# 查看服务状态
+docker compose ps
+
+# 查看日志
+docker compose logs -f [service_name]
+
+# 重启服务
+docker compose restart [service_name]
+
+# 停止所有服务
+docker compose down
+
+# 清理并重建
+docker compose down -v && docker compose up --build -d
+```
+
+## Configuration Notes
+
+- `.env` exposes `SERVICE_TIMEOUT_SECONDS` so that Tencent Cloud deployments can widen HTTPX timeouts when GPU inference exceeds the local 60s default.
+- `/pipeline/run` accepts multiple `report_files`. Agent Core OCRs every uploaded report, merges the Markdown for the Medical step, and records per-file stats so Streamlit can display them.
+
 ## Pipeline Behavior
 
 1. `POST /pipeline/run` (Agent Core) accepts a VCF file, optional report files, optional notes, and a user query. Files are saved under `data/raw/{job_id}`.

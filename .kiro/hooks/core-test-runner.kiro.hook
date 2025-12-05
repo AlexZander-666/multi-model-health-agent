@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "Core Logic Test Runner",
+  "description": "Watches for saved changes to agent_core/ or pipelines/ directories and runs pytest -q, then sends the test summary and git status to Kiro to suggest fixes if tests fail.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "agent_core/**/*.py",
+      "pipelines/**/*.py"
+    ]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "echo \"=== Running pytest ===\" && pytest -q 2>&1; echo \"\"; echo \"=== Git Status ===\" && git status --short"
+  }
+}

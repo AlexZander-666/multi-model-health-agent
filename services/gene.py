@@ -18,7 +18,7 @@ async def gene_endpoint(file: UploadFile = File(...), job_id: str | None = None,
     reference = os.environ.get("REFERENCE_GENOME", "GRCh38")
     mode = os.environ.get("GENE_MODE", "default")
     response = run_gene(job_id, sample_id=sample_id, vcf_path=upload_path, reference_genome=reference, mode=mode)
-    persist_result(job_id, "gene.json", response.dict())
+    persist_result(job_id, "gene.json", response.model_dump())
     return response
 
 

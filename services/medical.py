@@ -30,7 +30,7 @@ def medical_endpoint(payload: MedicalRequest):
         source_docs=payload.source_docs,
         mode=payload.mode,
     )
-    persist_result(job_id, "medical.json", response.dict())
+    persist_result(job_id, "medical.json", response.model_dump())
     return response
 
 

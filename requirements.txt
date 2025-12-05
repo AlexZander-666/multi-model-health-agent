@@ -8,3 +8,4 @@ huggingface_hub>=0.23.0
 pytest>=8.2.0
 pip-tools>=7.4.0
 pyyaml>=6.0.1
+pydantic>=2.0.0

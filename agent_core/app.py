@@ -1,4 +1,5 @@
 import asyncio
+import os
 import uuid
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -22,6 +23,9 @@ from shared.utils import now_iso
 
 SERVICE_COMPONENTS = ["upload", "ocr", "gene", "medical", "intervention", "dialogue"]
 DEFAULT_QUERY = "基于上述分析，请给出需要跟进的重点。"
+HTTP_TIMEOUT = float(os.environ.get("SERVICE_TIMEOUT_SECONDS", "120"))
+DIALOGUE_MODE = os.environ.get("DIALOGUE_MODE", "local")
+DIALOGUE_MODEL_ID = os.environ.get("DIALOGUE_MODEL_ID")
 
 app = FastAPI(title="Agent Core", version="0.1.0")
 app.add_middleware(
@@ -57,24 +61,54 @@ def _update_state(state: Dict[str, object], component: str, new_status: str, pay
     save_job_state(state["job_id"], state)
 
 
-async def _maybe_call_ocr(
+async def _run_ocr_batch(
     job_id: str,
-    report_path: Optional[Path],
+    report_paths: List[Path],
     client: httpx.AsyncClient,
     state: Dict[str, object],
-) -> Optional[OCRResponse]:
-    if report_path is None:
-        _update_state(state, "ocr", "skipped", {"available": False})
+) -> Optional[Dict[str, object]]:
+    if not report_paths:
+        _update_state(state, "ocr", "skipped", {"available": False, "reports": 0})
         return None
+
     _update_state(state, "ocr", "running")
-    try:
-        result = await call_ocr(job_id, report_path, client)
-    except Exception as exc:
-        state["errors"].append({"component": "ocr", "error": str(exc)})
-        _update_state(state, "ocr", "failed", {"available": False})
+    responses: List[OCRResponse] = []
+    markdown_parts: List[str] = []
+    errors: List[Dict[str, str]] = []
+
+    for report_path in report_paths:
+        try:
+            result = await call_ocr(job_id, report_path, client)
+        except Exception as exc:
+            error_payload = {"component": "ocr", "error": str(exc), "file": report_path.name}
+            state["errors"].append(error_payload)
+            errors.append({"file": report_path.name, "error": str(exc)})
+            continue
+        responses.append(result)
+        markdown_parts.append(result.markdown)
+
+    if not responses:
+        _update_state(
+            state,
+            "ocr",
+            "failed",
+            {"available": False, "reports": len(report_paths), "errors": errors},
+        )
         return None
-    _update_state(state, "ocr", "succeeded", result.model_dump())
-    return result
+
+    combined_markdown = "\n\n".join(markdown_parts).strip()
+    summary = {
+        "available": True,
+        "reports": len(report_paths),
+        "succeeded": len(responses),
+        "failed": len(report_paths) - len(responses),
+        "combined_markdown": combined_markdown,
+        "entries": [response.model_dump() for response in responses],
+    }
+    if errors:
+        summary["errors"] = errors
+    _update_state(state, "ocr", "succeeded", summary)
+    return summary
 
 
 async def _call_gene(job_id: str, sample_id: str, path: Path, client: httpx.AsyncClient, state: Dict[str, object]) -> GeneAnalysisOutput:
@@ -133,10 +167,21 @@ async def _call_dialogue(
     intervention_output: InterventionOutput,
     client: httpx.AsyncClient,
     state: Dict[str, object],
+    mode: str,
+    model_id: Optional[str],
 ) -> DialogueResponse:
     _update_state(state, "dialogue", "running")
     try:
-        result = await call_dialogue(job_id, user_query, gene_summary, medical_summary, intervention_output, client)
+        result = await call_dialogue(
+            job_id,
+            user_query,
+            gene_summary,
+            medical_summary,
+            intervention_output,
+            client,
+            mode=mode,
+            model_id=model_id,
+        )
     except Exception as exc:
         state["errors"].append({"component": "dialogue", "error": str(exc)})
         _update_state(state, "dialogue", "failed")
@@ -160,35 +205,52 @@ async def run_pipeline(
     if not vcf_data:
         raise HTTPException(status_code=400, detail="VCF 文件为空")
     vcf_path = persist_upload(job_id, f"{job_id}_{vcf_file.filename or 'sample.vcf'}", vcf_data)
-    report_path: Optional[Path] = None
+    report_paths: List[Path] = []
     source_docs: List[str] = []
 
     if report_files:
-        primary = report_files[0]
-        payload = await primary.read()
-        report_path = persist_upload(job_id, f"{job_id}_{primary.filename or 'report.txt'}", payload)
-        source_docs.append(report_path.name)
+        for idx, upload in enumerate(report_files):
+            payload = await upload.read()
+            filename = upload.filename or f"report_{idx+1}.bin"
+            stored = persist_upload(job_id, f"{job_id}_{filename}", payload)
+            report_paths.append(stored)
+            source_docs.append(stored.name)
     elif notes.strip():
         source_docs.append("manual_note")
 
-    _update_state(state, "upload", "succeeded", {"vcf": vcf_path.name, "reports": source_docs})
+    _update_state(
+        state,
+        "upload",
+        "succeeded",
+        {"vcf": vcf_path.name, "reports": [path.name for path in report_paths], "notes_provided": bool(notes.strip())},
+    )
 
-    async with httpx.AsyncClient(timeout=60) as client:
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         gene_task = asyncio.create_task(_call_gene(job_id, f"sample-{job_id[:8]}", vcf_path, client, state))
-        ocr_task = asyncio.create_task(_maybe_call_ocr(job_id, report_path, client, state))
+        ocr_task = asyncio.create_task(_run_ocr_batch(job_id, report_paths, client, state))
 
         gene_result = await gene_task
         ocr_result = await ocr_task
 
         medical_text = notes.strip()
-        if ocr_result:
-            medical_text = (medical_text + "\n" + ocr_result.markdown).strip()
+        if ocr_result and ocr_result.get("combined_markdown"):
+            medical_text = "\n\n".join(filter(None, [medical_text, ocr_result["combined_markdown"]])).strip()
         if not medical_text:
             medical_text = "未提供结构化报告。"
 
         medical_result = await _call_medical(job_id, medical_text, source_docs, client, state)
         intervention_output = await _call_intervention(job_id, gene_result, medical_result, client, state)
-        dialogue_result = await _call_dialogue(job_id, user_query, gene_result, medical_result, intervention_output, client, state)
+        dialogue_result = await _call_dialogue(
+            job_id,
+            user_query,
+            gene_result,
+            medical_result,
+            intervention_output,
+            client,
+            state,
+            DIALOGUE_MODE,
+            DIALOGUE_MODEL_ID,
+        )
 
     append_run_summary(
         {
@@ -211,4 +273,34 @@ def get_pipeline(job_id: str):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "components": SERVICE_COMPONENTS}
+    return {
+        "status": "ok",
+        "components": SERVICE_COMPONENTS,
+        "version": "0.1.0",
+        "inline_mode": os.environ.get("INLINE_SERVICES", "false").lower() == "true",
+    }
+
+
+@app.get("/ready")
+async def ready():
+    """Readiness probe - checks if all downstream services are available."""
+    from agent_core.clients import INLINE_SERVICES, SERVICE_URLS
+    
+    if INLINE_SERVICES:
+        return {"status": "ready", "mode": "inline"}
+    
+    checks = {}
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        for service, url in SERVICE_URLS.items():
+            try:
+                resp = await client.get(f"{url}/health")
+                checks[service] = resp.status_code == 200
+            except Exception:
+                checks[service] = False
+    
+    all_ready = all(checks.values())
+    return {
+        "status": "ready" if all_ready else "not_ready",
+        "mode": "distributed",
+        "services": checks,
+    }

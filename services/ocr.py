@@ -24,7 +24,7 @@ async def ocr_endpoint(file: UploadFile = File(...), job_id: str | None = None):
     engine = _engine()
     model_version = os.environ.get("OCR_MODEL_VERSION", "dots.ocr@0.7")
     response = run_ocr(job_id, upload_path, engine=engine, model_version=model_version)
-    persist_result(job_id, "ocr.json", response.dict())
+    persist_result(job_id, "ocr.json", response.model_dump())
     return response
 
 

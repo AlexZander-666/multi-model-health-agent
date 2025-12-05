@@ -27,6 +27,7 @@ fi
 ALLOW_COMMERCIAL="${ALLOW_COMMERCIAL:-false}"
 HUGGINGFACE_TOKEN="${HUGGINGFACE_TOKEN:-}"
 
+mkdir -p "$(dirname "$AUDIT_FILE")"
 touch "$AUDIT_FILE" "$RETRY_FILE"
 
 log_audit() {
@@ -48,7 +49,7 @@ log_audit() {
   SHA_VALUE="$sha" \
   DOWNLOAD_METHOD="$download_method" \
   CHECKED_AT="$checked_at" \
-  python - <<'PY'
+  python3 - <<'PY'
 import json, os, pathlib
 path = pathlib.Path(os.environ["AUDIT_FILE"])
 sha_value = os.environ.get("SHA_VALUE")
@@ -79,7 +80,7 @@ slugify() {
 }
 
 hf_parse_repo_id() {
-  python - "$1" <<'PY'
+  python3 - "$1" <<'PY'
 import sys
 from urllib.parse import urlparse
 url = urlparse(sys.argv[1])
@@ -99,7 +100,7 @@ hf_license() {
     echo ""
     return
   fi
-  python - "$repo_id" <<'PY'
+  python3 - "$repo_id" <<'PY'
 import os, sys
 repo_id = sys.argv[1]
 try:
@@ -122,7 +123,7 @@ PY
 }
 
 dir_hash() {
-  python - "$1" <<'PY'
+  python3 - "$1" <<'PY'
 import hashlib, os, sys
 base = sys.argv[1]
 sha = hashlib.sha256()
@@ -165,7 +166,7 @@ process_download() {
   set +e
   case "$method" in
     hf_hub)
-      python - "$source_url" "$target_dir" <<'PY'
+      python3 - "$source_url" "$target_dir" <<'PY'
 import os, sys, pathlib
 repo_url, target_dir = sys.argv[1:3]
 from pathlib import Path
@@ -224,7 +225,8 @@ if [[ ! -f "$MODEL_LIST_PATH" ]]; then
   exit 1
 fi
 
-DELIM=$'\036'
+
+DELIM=$'\x1e'
 
 while IFS=$DELIM read -r recommended_model repo_url mirror_url download_command recommended_version license_excerpt notes; do
   [[ -z "$recommended_model" ]] && continue
@@ -271,9 +273,9 @@ while IFS=$DELIM read -r recommended_model repo_url mirror_url download_command 
   fi
 
   log_audit "$recommended_model" "$download_command" "$license_text" "$license_check" "$source_url" "$sha_value" "$method"
-done < <(python - <<PY
+done < <(python3 - <<PY
 import csv, sys, pathlib
-delim = "\\x1e"
+delim = "\x1e"
 path = pathlib.Path(r"""$MODEL_LIST_PATH""")
 with path.open(encoding="utf-8") as fh:
     reader = csv.DictReader(fh)

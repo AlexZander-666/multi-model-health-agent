@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Compliance Audit Summary",
+  "description": "Manually triggered hook that runs security checks and gathers model audit logs, then summarizes compliance-sensitive changes for PR notes",
+  "version": "1",
+  "when": {
+    "type": "userTriggered"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Please perform a compliance audit for PR preparation:\n\n1. First, check if scripts/check_security.py exists and run it. If it doesn't exist, skip this step.\n\n2. Read and analyze the contents of logs/model_audit.jsonl to gather model usage and audit information.\n\n3. Also review any recent changes in compliance-sensitive areas:\n   - shared/pii.py (PII handling)\n   - shared/logs.py (audit logging)\n   - agent_model_list_open_source.csv (model licensing)\n   - .env.example (configuration changes)\n\n4. Summarize your findings in a format suitable for PR notes, highlighting:\n   - Any security concerns or vulnerabilities found\n   - Model audit log entries and their compliance implications\n   - PII handling changes\n   - New or modified environment variables\n   - License compliance status for any models used\n   - The mandatory \"仅供内部测试\" disclaimer compliance\n\nPlease format the summary as a PR description section that can be copied directly into the pull request."
+  }
+}

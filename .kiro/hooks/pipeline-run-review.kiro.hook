@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "name": "Pipeline Run Summary Review",
+  "description": "After a pipeline job completes and updates run_summary.jsonl, this hook triggers Kiro to analyze the latest logs for anomalies or schema mismatches before opening a PR.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "logs/run_summary.jsonl"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "The pipeline run summary log has been updated. Please read the latest entries in logs/run_summary.jsonl and analyze them for:\n\n1. **Anomalies**: Look for unexpected values, error states, failed stages, unusual processing times, or missing fields\n2. **Schema mismatches**: Compare the logged data against the expected schemas in shared/schemas.py to identify any inconsistencies or validation issues\n3. **Data quality issues**: Flag any null values, empty arrays, or suspicious patterns that could indicate problems\n\nProvide a summary of findings and recommend whether it's safe to proceed with opening a PR, or if issues need to be addressed first."
+  }
+}

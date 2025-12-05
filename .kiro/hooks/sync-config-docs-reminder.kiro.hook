@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "Config & Docs Sync Reminder",
+  "description": "When Streamlit app or service files are edited, reminds you to sync configuration documentation and .env.example to keep the UI, services, and docs aligned.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "streamlit_app/**/*",
+      "services/**/*"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A Streamlit or service file was just modified. Please check if any configuration changes were made that require updates to:\n\n1. **docs/** - Update relevant documentation (requirements.md, design.md, DEPLOYMENT_CHECKLIST.md) if behavior or configuration changed\n2. **.env.example** - Add any new environment variables that were introduced\n3. **README.md** - Update setup instructions if needed\n\nThis ensures the UI, services, and documentation stay aligned. Review the changed file and suggest any necessary documentation or config updates."
+  }
+}

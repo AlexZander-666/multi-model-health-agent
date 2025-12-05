@@ -34,7 +34,7 @@ def chat_endpoint(payload: DialogueRequest):
         model_id=model_id,
         mode=payload.mode,
     )
-    persist_result(job_id, "dialogue.json", response.dict())
+    persist_result(job_id, "dialogue.json", response.model_dump())
     return response
 
 
