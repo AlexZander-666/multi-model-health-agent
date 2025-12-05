@@ -17,6 +17,8 @@ docs/                  # Design, requirements, implementation plan (authoritativ
 demo/samples/          # Sample VCF + text report used by README and tests
 ```
 
+See `docs/project_files.md` for a concise reference of every top-level directory plus contribution reminders.
+
 ## Quick Start
 
 1. **Python environment (inline mode for tests/local debugging)**
