@@ -57,6 +57,12 @@ def run_gene(
     reference_genome: str = "GRCh38",
     mode: str = "default",
 ) -> GeneAnalysisOutput:
+    # Route to Genos if mode is set
+    if mode == "genos":
+        from pipelines.gene_genos import run_gene_genos
+        genos_mode = os.environ.get("GENOS_MODE", "api")
+        return run_gene_genos(job_id, sample_id, str(vcf_path), reference_genome, genos_mode)
+    
     score_sources = [s.strip() for s in os.environ.get("GENE_SCORE_SOURCES", "").split(",") if s.strip()] or DEFAULT_SCORE_SOURCES
     model_stack = [s.strip() for s in os.environ.get("GENE_MODEL_STACK", "").split(",") if s.strip()] or DEFAULT_MODEL_STACK
     tool_versions = {

@@ -22,7 +22,7 @@
 | 角色 | 主力模型 | Fallback | 关键文件 |
 | --- | --- | --- | --- |
 | OCR | dots.ocr (`rednote-hilab/dots.ocr`) | PaddleOCR v4 (Docker) | `services/ocr/models/dots`, `services/ocr/models/paddle` |
-| Gene | EVE/EVEscape + CADD v1.7 + REVEL v1.3 + ANNOVAR + BioMedLM 2.7B | BioBERT + `rules.json`（旧方案） | `data/gene/{cadd, revel, annovar}`, `services/gene/prompts` |
+| Gene | **Genos-1.2B (API/Local)** + EVE/EVEscape + CADD v1.7 + REVEL v1.3 + ANNOVAR + BioMedLM 2.7B | BioBERT + `rules.json`（旧方案） | `models/Genos-1.2B`, `pipelines/gene_genos.py`, `data/gene/{cadd, revel, annovar}`, `services/gene/prompts` |
 | Medical | ClinicalBERT + BioMedLM / MedAlpaca | HuatuoGPT-II Int4 | `services/medical/models/{clinicalbert, biomedlm}` |
 | Intervention | MedAlpaca 7B / BioMedLM + RAG hook | Qwen1.5-14B-Chat | `services/intervention/prompts/base.txt` |
 | Dialogue | Qwen3-Max or LLaMA-3 70B via vLLM | Qwen2.5-32B-AWQ via vLLM/API | `services/dialogue/models/` |

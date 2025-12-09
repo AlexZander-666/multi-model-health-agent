@@ -294,3 +294,31 @@ PY
 )
 
 echo "Bootstrap complete (dry-run=${DRY_RUN}). Audit log: $AUDIT_FILE"
+
+
+# =============================================================================
+# Genos-1.2B Model (optional - only for local mode)
+# =============================================================================
+echo ""
+echo "=== Genos-1.2B (optional for local inference) ==="
+if [[ "${GENOS_MODE:-api}" == "local" ]]; then
+    GENOS_DIR="${REPO_ROOT}/models/Genos-1.2B"
+    if [[ ! -d "$GENOS_DIR" ]] || [[ ! -f "$GENOS_DIR/.complete" ]]; then
+        echo "Downloading Genos-1.2B..."
+        if [[ "$DRY_RUN" == false ]]; then
+            ensure_dir "$GENOS_DIR"
+            git clone https://huggingface.co/BGI-HangzhouAI/Genos-1.2B "$GENOS_DIR"
+            touch "$GENOS_DIR/.complete"
+            sha_value="$(dir_hash "$GENOS_DIR")"
+            log_audit "Genos-1.2B" "git clone https://huggingface.co/BGI-HangzhouAI/Genos-1.2B" "MIT License" "ok" "https://huggingface.co/BGI-HangzhouAI/Genos-1.2B" "$sha_value" "git"
+        else
+            echo "[dry-run] Would download Genos-1.2B"
+        fi
+    else
+        echo "Genos-1.2B already exists, skipping."
+    fi
+else
+    echo "GENOS_MODE=${GENOS_MODE:-api}, skipping local model download."
+    echo "For API mode, install SDK: pip install genos-client"
+    echo "Get API token from: https://cloud.stomics.tech"
+fi
